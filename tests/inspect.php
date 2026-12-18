@@ -8,6 +8,7 @@ if ( 'cli' !== PHP_SAPI || ! isset( $argv[1] ) ) {
 $includes = $argv[1];
 $provider = $argv[2] ?? 'snapshot';
 
+require "$includes/compat.php";
 require "$includes/compat-utf8.php";
 require "$includes/utf8.php";
 require "$includes/html-api/class-wp-html-decoder.php";
@@ -41,7 +42,7 @@ switch ( $provider ) {
 		break;
 	case 'invalid':
 		define( 'WP_CSS_API_DEBUGGER_PATH', __DIR__ );
-		$result = inspect_css( 'color:red', 'attribute', '' );
+		$result = inspect_css( 'color:red', 'attribute' );
 		check( false !== strpos( $result['error'], 'WP_CSS_API_DEBUGGER_PATH' ), 'Invalid configuration went unreported.' );
 		check( array() === $result['tokens'], 'Unexpected fallback on invalid configuration.' );
 		exit( "Invalid path check passed.\n" );
@@ -50,7 +51,7 @@ switch ( $provider ) {
 }
 
 $css    = '\63 olor: #abc !important; invalid; width: 1.5em; color:blue';
-$result = inspect_css( $css, 'attribute', '' );
+$result = inspect_css( $css, 'attribute' );
 check( 0 === strpos( $result['source'], $source ), 'Wrong API selected.' );
 check( 'color' === $result['tokens'][0]['value'], 'Escaped identifier did not decode.' );
 check( 'id' === $result['tokens'][3]['flag'], 'Missing hash flag.' );
@@ -72,7 +73,12 @@ check( true === $result['declarations'][0]['important'], 'Missing !important fla
 check( '#abc' === $result['declarations'][0]['value'], 'Wrong declaration value.' );
 check( 'color: #abc !important;' === $result['declarations'][0]['serialized'], 'Wrong declaration serialization.' );
 
-$result = inspect_css( '😀:2px', 'value', 'margin' );
+$first = $result['declarations'][0];
+check( '#abc' === substr( $css, $first['valueStart'], $first['valueEnd'] - $first['valueStart'] ), 'Wrong value range.' );
+$result = inspect_css( 'color:;', 'attribute' );
+check( null === $result['declarations'][0]['valueStart'] && null === $result['declarations'][0]['valueEnd'], 'Empty declaration has a value range.' );
+
+$result = inspect_css( '😀:2px', 'value' );
 check( 0 === strpos( $result['source'], $source ), 'API selection changed.' );
 check( array() === $result['declarations'], 'Unexpected declarations outside attribute mode.' );
 check( 4 === $result['tokens'][0]['length'] && 5 === $result['tokens'][2]['start'], 'Wrong UTF-8 byte offsets.' );
@@ -80,17 +86,17 @@ check( 'px' === $result['tokens'][2]['unit'], 'Missing dimension unit.' );
 check( '2' === $result['tokens'][2]['value'], 'Wrong dimension value.' );
 json_encode( $result, JSON_THROW_ON_ERROR );
 
-$result = inspect_css( 'url(unclosed', 'value', 'background' );
+$result = inspect_css( 'url(unclosed', 'value' );
 check( false === $result['tokens'][0]['complete'], 'Incomplete URL token reported complete.' );
 check( 'url(unclosed)' === $result['serialized'], 'Missing URL closer.' );
 
-$result = inspect_css( '', 'sheet', '' );
+$result = inspect_css( '', 'sheet' );
 check( array() === $result['tokens'] && '' === $result['serialized'], 'Unexpected empty input result.' );
 
-$result = inspect_css( str_repeat( ';', 1500 ), 'attribute', '' );
+$result = inspect_css( str_repeat( ';', 1500 ), 'attribute' );
 check( ! $result['truncated'] && 1500 === strlen( $result['serialized'] ), 'Truncated at limit.' );
 
-$result = inspect_css( 'color:red' . str_repeat( ';', 1500 ), 'attribute', '' );
+$result = inspect_css( 'color:red' . str_repeat( ';', 1500 ), 'attribute' );
 check( $result['truncated'] && 1500 === count( $result['tokens'] ), 'Token limit missed.' );
 check( null === $result['serialized'] && array() === $result['declarations'], 'Truncated result included serialization or declarations.' );
 

@@ -146,9 +146,24 @@ function formatToken(token) {
   return token ? token.type + ' ' + JSON.stringify(token.raw) : '(end)';
 }
 
+function declarationText(result) {
+  if (!result || result.error || result.truncated) return null;
+  return result.declarations.map(d => d.serialized).join(' ');
+}
+
+function wpText() {
+  return declarations && $('mode').value === 'attribute' ? declarationText(wp) : wp?.serialized;
+}
+
 function wpView() {
   const attribute = $('mode').value === 'attribute';
   const showDeclarations = attribute && declarations;
+  const text = wpText();
+  $('wp-kind').textContent = showDeclarations ? 'Declarations' : 'Token serialization';
+  $('wp-output').textContent = text === '' ? 'Empty serialization' : text ?? '';
+  $('wp-output').classList.toggle('empty', !text);
+  $('wp-use').disabled = text == null || text === source.value;
+  $('wp-copy').disabled = text == null;
   $('wp-declarations').hidden = !attribute;
   $('wp-declarations').setAttribute('aria-pressed', showDeclarations);
   $('wp-tokens').setAttribute('aria-pressed', !showDeclarations);
@@ -165,9 +180,18 @@ function wpView() {
   }
   if (showDeclarations) {
     $('wp-count').textContent = wp.declarations.length;
+    const boundaries = new Map();
+    for (const row of wpRows) {
+      boundaries.set(row.data.start, row.start);
+      boundaries.set(row.data.start + row.data.length, row.end);
+    }
     table('wp-results', ['Property', 'Value', 'Important', 'Serialized declaration'], wp.declarations, (tr, r) => {
       tr.append(node('td', r.name, 'ident'), node('td', r.value),
         node('td', r.important ? 'Yes' : 'No'), node('td', r.serialized));
+      const start = boundaries.get(r.valueStart), end = boundaries.get(r.valueEnd);
+      if (start != null && end != null) {
+        link(tr, {start, end, raw: source.value.slice(start, end), type: r.name});
+      }
     });
     return;
   }
@@ -186,13 +210,8 @@ function wpView() {
 }
 
 function wpRender(message = '') {
-  const text = wp?.serialized;
   $('wp-status').textContent = wpPending ? 'Inspecting…' : '';
   $('wp-source').textContent = wp?.source ?? '';
-  $('wp-output').textContent = text === '' ? 'Empty serialization' : text ?? '';
-  $('wp-output').classList.toggle('empty', !text);
-  $('wp-use').disabled = text == null || text === source.value;
-  $('wp-copy').disabled = text == null;
   $('wp-errors').textContent = [message, wp?.error,
     wp?.truncated && 'Showing the first 1,500 tokens. Shorten the input to inspect the complete stream.']
     .filter(Boolean).join(' ');
@@ -328,7 +347,7 @@ function snapshot() {
   const values = new Map([...style].map(name => [name, style.getPropertyValue(name)]));
   const context = $('mode').selectedOptions[0].textContent +
     ($('mode').value === 'value' ? ' · ' + $('property').value.trim() : '');
-  return { context, css: source.value, tokens: parsed.rows, wp, output: native.output, error: native.error, values };
+  return { context, attribute:$('mode').value === 'attribute', css: source.value, tokens: parsed.rows, wp, output: native.output, error: native.error, values };
 }
 
 function compare() {
@@ -348,6 +367,10 @@ function compare() {
     ['WordPress serialization', pinned.wp?.serialized ?? '(unavailable)', now.wp?.serialized ?? '(unavailable)'],
     ['Browser serialization', pinned.output, now.output],
   ];
+  if (pinned.attribute || now.attribute) {
+    rows.push(['WordPress declarations', ...[pinned, now].map(s =>
+      s.attribute ? declarationText(s.wp) ?? '(unavailable)' : '(other context)')]);
+  }
   if (pinned.error || now.error) rows.push(['Error',pinned.error,now.error]);
   if (now.wp?.error || pinned.wp?.error) rows.push(['WordPress error', pinned.wp?.error, now.wp?.error]);
   function compareTokens(name, before, after) {
@@ -473,8 +496,8 @@ function use(text) {
   if (!document.execCommand('insertText',false,text)) {source.value = text; edit();}
 }
 $('use').onclick = () => use(native.output);
-$('wp-use').onclick = () => use(wp.serialized);
-$('wp-copy').onclick = () => copy(wp.serialized, 'WordPress serialization copied');
+$('wp-use').onclick = () => use(wpText());
+$('wp-copy').onclick = () => copy(wpText(), 'WordPress serialization copied');
 $('wp-tokens').onclick = () => {declarations = false; wpView();};
 $('wp-declarations').onclick = () => {declarations = true; wpView();};
 $('wp-spaces').onchange = wpView;

@@ -40,7 +40,7 @@
       <div id="info"></div>
     </section>
     <section>
-      <div class="bar"><h2>WordPress</h2><span class="badge">Token serialization</span><button class="plain" id="wp-use" disabled>Use as input</button><button class="plain" id="wp-copy" disabled>Copy</button></div>
+      <div class="bar"><h2>WordPress</h2><span class="badge" id="wp-kind">Token serialization</span><button class="plain" id="wp-use" disabled>Use as input</button><button class="plain" id="wp-copy" disabled>Copy</button></div>
       <div id="wp-native"><pre id="wp-output"></pre><div id="wp-status" role="status"></div></div>
       <div class="bar"><h2>Browser</h2><span class="badge">CSSOM</span><button class="plain" id="use">Use as input</button><button class="plain" id="copy">Copy</button></div>
       <div id="native"><pre id="output"></pre><div id="status"></div></div>
@@ -77,7 +77,7 @@
 <dialog id="help">
   <div class="bar"><h2>How it works</h2><button id="close" class="plain">Close</button></div>
   <p>Change the context to reinterpret the same text, or choose an example. Hover or focus a syntax or declaration row to locate its source. Click to select it. Move the caret to find the corresponding token.</p>
-  <p><b>WordPress</b> receives the text in a request to this site. The CSS API tokenizes the input in every context. It serializes the token stream independently of the browser. The Declarations tab reads the entire style attribute with the WordPress style attribute processor. Use a sample of up to 32 KiB and 1,500 tokens. The editor normalizes line endings to LF.</p>
+  <p><b>WordPress</b> receives the text in a request to this site. The CSS API tokenizes the input in every context. It serializes the token stream independently of the browser. The Declarations tab reads the entire style attribute with the WordPress style attribute processor. Select a row to locate the value tokens. In that view, the WordPress output joins the serialized declarations in source order. Use a sample of up to 32 KiB and 1,500 tokens. The editor normalizes line endings to LF.</p>
   <p><b>Offsets</b> count UTF-8 bytes in WordPress and UTF-16 code units in CSSTools. Ranges start at zero and exclude the end. The editor highlights the same text for either table.</p>
   <p><b>Pin results</b> records the current input, serializations, tokens and resolved values in memory. Edit the source or switch examples to compare. Unpin to discard it.</p>
   <p><b>Syntax</b> uses CSSTools independently of the browser. Components group functions and blocks. Comments are shown for reference. Whitespace markers represent spaces (·), tabs (→) and line breaks (↵).</p>

@@ -1,4 +1,10 @@
 <?php
+/**
+ * CSS API inspection for the debugger.
+ *
+ * @package CSS_API_Debugger
+ */
+
 namespace CSS_API_Debugger;
 
 const TOKEN_LIMIT = 1500;
@@ -6,6 +12,8 @@ const TOKEN_LIMIT = 1500;
 /**
  * Select one implementation for the entire request, including optional classes.
  *
+ * @param string $source Display name of the selected implementation, by reference.
+ * @throws \RuntimeException If the configured checkout has no readable tokenizer.
  * @return string Namespace prefix for the CSS classes.
  */
 function load_css_api( string &$source ): string {
@@ -56,8 +64,12 @@ function load_css_api( string &$source ): string {
 /**
  * Inspect the original text. The property in value mode belongs to the browser
  * probe only. Adding a declaration wrapper would shift every byte offset.
+ *
+ * @param string $css  Original CSS.
+ * @param string $mode Input context.
+ * @return array Token stream, serialization, declarations and diagnostics.
  */
-function inspect_css( string $css, string $mode, string $property ): array {
+function inspect_css( string $css, string $mode ): array {
 	$result = array(
 		'source'       => 'WordPress',
 		'tokens'       => array(),
@@ -105,7 +117,17 @@ function inspect_css( string $css, string $mode, string $property ): array {
 			if ( class_exists( $styles ) ) {
 				$style = new $styles( $css );
 				while ( $style->next_declaration() ) {
+					$start = null;
+					$end   = null;
+					if ( is_callable( array( $style, 'get_value_tokens' ) ) ) {
+						foreach ( $style->get_value_tokens() as $value_token ) {
+							$start ??= $value_token->get_start();
+							$end     = $value_token->get_start() + $value_token->get_length();
+						}
+					}
 					$result['declarations'][] = array(
+						'valueStart' => $start,
+						'valueEnd'   => $end,
 						'name'       => $style->get_property_name(),
 						'value'      => $style->get_value(),
 						'important'  => $style->is_important(),
