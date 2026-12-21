@@ -1,5 +1,6 @@
 'use strict';
 
+const {readFileSync} = require('node:fs');
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {join, resolve} = require('node:path');
@@ -12,15 +13,22 @@ const origin = 'https://debugger.test';
 const pageURL = origin + '/wp-admin/tools.php?page=css-api-debugger';
 const scripts = ['hooks', 'i18n', 'private-apis', 'url', 'api-fetch'];
 const shell = `<!doctype html><meta charset="utf-8">
-<style>body { margin: 0; }</style>
+<link rel="stylesheet" href="/core/wp-includes/css/dist/theme/design-tokens.css">\n<link rel="stylesheet" href="/core/wp-includes/css/buttons.css">
+<link rel="stylesheet" href="/core/wp-admin/css/common.css">
+<link rel="stylesheet" href="/core/wp-admin/css/forms.css">
+<link rel="stylesheet" href="/core/wp-admin/css/list-tables.css">
 <link rel="stylesheet" href="/plugin/admin.css">
 ${scripts.map(name => '<script src="/dist/' + name + '.js"></script>').join('')}
 <script>
 wp.apiFetch.use(wp.apiFetch.createRootURLMiddleware('/wp-json/'));
 wp.apiFetch.use(wp.apiFetch.createNonceMiddleware('test-nonce'));
 </script>
+<body class="wp-admin wp-core-ui">
+<div style="padding-left:20px">${readFileSync(join(plugin,'explorer/index.html'),'utf8')}</div>
+<script src="/plugin/explorer/vendor/syntax.js"></script>
+<script src="/plugin/explorer/inspect.js"></script>
 <script src="/plugin/admin.js"></script>
-<iframe id="css-api-debugger" src="/plugin/explorer/index.html"></iframe>`;
+<script src="/plugin/explorer/app.js"></script>`;
 
 function inspect(input) {
   return JSON.parse(execFileSync('php', ['-r', `
@@ -49,6 +57,7 @@ for (const engine of ['chromium', 'firefox', 'webkit']) {
       const path = url.pathname;
       if (url.origin === origin) {
         if (path === '/wp-admin/tools.php') return route.fulfill({contentType:'text/html',body:shell});
+        if (path.startsWith('/core/')) return route.fulfill({path:join(includes,'..',path.slice(6))});
         if (path.startsWith('/dist/')) return route.fulfill({path:join(includes,'js',path)});
         if (path.startsWith('/plugin/')) return route.fulfill({path:join(plugin,path.slice(8))});
         if (path === '/wp-json/css-api-debugger/v1/inspect') {
@@ -66,16 +75,33 @@ for (const engine of ['chromium', 'firefox', 'webkit']) {
       return route.abort();
     });
     await page.goto(pageURL);
-    const frame = page.frameLocator('#css-api-debugger');
-    const get = selector => frame.locator(selector);
+    const get = selector => page.locator(selector);
     const input = get('#source');
     const ready = () => get('#wp-source').filter({hasText:'Snapshot'}).waitFor();
     await ready();
     assert.match(await get('#wp-output').textContent(), /color: #463aca/);
     assert.match(await get('#output').textContent(), /margin: 12px;/);
     if (process.env.SCREENSHOT && engine === 'chromium') await page.screenshot({path:process.env.SCREENSHOT});
+    assert.equal(await get('#wp-results tr.different').count(), 1);
+    assert.match(await get('#wp-status').textContent(), /1 difference · First at byte 8/);
+    const mismatch = get('#wp-results tr.different');
+    assert.match(await mismatch.locator('td').nth(2).textContent(), /ident-token/);
+    assert.match(await mismatch.locator('td').nth(3).textContent(), /delim-token.*delim-token/);
+    await get('#differences').check();
+    assert.equal(await get('#wp-results tbody tr').count(),1);
+    await get('#next').click();
+    assert.equal(await input.evaluate(s => s.value.slice(s.selectionStart,s.selectionEnd)), '-§');
+    await input.fill('🎨 -§; -×;');
+    await ready();
+    assert.equal(await get('#wp-results tr.different').count(), 2);
+    await get('#previous').click();
+    assert.equal(await input.evaluate(s => s.value.slice(s.selectionStart,s.selectionEnd)), '-×');
+    await get('#next').click();
+    assert.equal(await input.evaluate(s => s.value.slice(s.selectionStart,s.selectionEnd)), '-§');
+    await get('#differences').uncheck();
     await input.fill('/*😀*/\\63 olor: red!important; color:bogus; width:2em');
     await ready();
+    assert.match(await get('#wp-status').textContent(), /Tokens match/);
     const row = get('#wp-results tbody tr').nth(1);
     assert.equal(await row.locator('td').first().textContent(), '8–16');
     await row.click();
@@ -88,6 +114,7 @@ for (const engine of ['chromium', 'firefox', 'webkit']) {
     await get('#wp-results tbody tr').first().click();
     assert.equal(await input.evaluate(s => s.value.slice(s.selectionStart,s.selectionEnd)), 'red');
     await get('#wp-tokens').click();
+    await get('#advanced > summary').click();
     await get('#wp-use').click();
     await ready();
     assert.doesNotMatch(await input.inputValue(), /\\63/);
@@ -117,6 +144,7 @@ for (const engine of ['chromium', 'firefox', 'webkit']) {
     await ready();
     assert.equal(await input.inputValue(),'12px');
     assert.equal(await get('#property').inputValue(),'width');
+    await get('#advanced > summary').click();
     for (const [mode,css] of [['selector','.card'],['rule','.card { color: blue }'],['sheet','@import "https://example.org/a"; .card { background:url(https://example.org/b) }']]) {
       await get('#mode').selectOption(mode);
       await input.fill(css);
@@ -128,13 +156,23 @@ for (const engine of ['chromium', 'firefox', 'webkit']) {
     await input.fill(';'.repeat(1501));
     await get('#wp-errors').filter({hasText:'1,500'}).waitFor();
     assert.ok(await get('#wp-use').isDisabled());
+    assert.match(await get('#wp-status').textContent(), /unavailable/);
     await input.fill('é'.repeat(16385));
     assert.match(await get('#wp-errors').textContent(),/32 KiB/);
     await get('#clear').click();
     await ready();
     assert.equal(await input.inputValue(),'');
     await page.setViewportSize({width:360,height:640});
+    await get('#example').selectOption('0');
+    await ready();
     assert.ok(await get('body').evaluate(body => body.scrollWidth <= innerWidth));
+    await page.evaluate(() => {
+      document.querySelector('#preview').contentDocument.querySelector('#sample').remove();
+    });
+    await input.fill('width:4px;');
+    await ready();
+    assert.match(await get('#wp-status').textContent(), /Tokens match/);
+    assert.match(await get('#status').textContent(), /Browser inspection failed/);
     assert.deepEqual(errors,[]);
     assert.deepEqual(unexpected,[]);
   });

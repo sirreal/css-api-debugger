@@ -37,7 +37,12 @@ class PluginTest extends WP_UnitTestCase {
 		$this->assertContains( 'wp-api-fetch', wp_scripts()->registered['css-api-debugger']->deps );
 		ob_start();
 		CSS_API_Debugger\render_page();
-		$this->assertStringContainsString( '/explorer/index.html?ver=', ob_get_clean() );
+		$html = ob_get_clean();
+		$this->assertSame( file_get_contents( __DIR__ . '/../css-api-debugger/explorer/index.html' ), $html );
+		$this->assertStringContainsString( '<div class="wrap" id="css-api-debugger">', $html );
+		$this->assertStringContainsString( 'id="wp-results"', $html );
+		$this->assertStringNotContainsString( 'src="', $html );
+		$this->assertTrue( wp_script_is( 'css-api-debugger-csstools' ) );
 	}
 
 	public function test_raw_css_is_preserved() {

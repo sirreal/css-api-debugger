@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: CSS API Debugger
- * Description: Inspect WordPress CSS tokens, declarations and serialization alongside the browser's CSS parser.
- * Version: 0.1.0
+ * Description: Compare WordPress CSS tokens with CSSTools and inspect differences in wp-admin.
+ * Version: 0.2.0
  * Requires at least: 6.9
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -15,7 +15,7 @@ namespace CSS_API_Debugger;
 defined( 'ABSPATH' ) || exit;
 
 const SLUG       = 'css-api-debugger';
-const VERSION    = '0.1.0';
+const VERSION    = '0.2.0';
 const CAPABILITY = 'manage_options';
 
 add_action( 'admin_menu', __NAMESPACE__ . '\\register_page' );
@@ -30,22 +30,22 @@ function register_page() {
 	}
 }
 
-/** The explorer needs the REST client before the frame loads. */
+/**
+ * Load the tokenizers and interface on the debugger page.
+ */
 function enqueue_assets() {
-	wp_enqueue_script( SLUG, plugins_url( 'admin.js', __FILE__ ), array( 'wp-api-fetch' ), VERSION, false );
+	wp_enqueue_script( SLUG . '-csstools', plugins_url( 'explorer/vendor/syntax.js', __FILE__ ), array(), VERSION, true );
+	wp_enqueue_script( SLUG . '-inspect', plugins_url( 'explorer/inspect.js', __FILE__ ), array( SLUG . '-csstools' ), VERSION, true );
+	wp_enqueue_script( SLUG . '-compare', plugins_url( 'admin.js', __FILE__ ), array(), VERSION, true );
+	wp_enqueue_script( SLUG, plugins_url( 'explorer/app.js', __FILE__ ), array( 'wp-api-fetch', SLUG . '-inspect', SLUG . '-compare' ), VERSION, true );
 	wp_enqueue_style( SLUG, plugins_url( 'admin.css', __FILE__ ), array(), VERSION );
 }
 
-/** Keep the explorer's styles separate from wp-admin. */
+/** Render the token comparison in wp-admin. */
 function render_page() {
-	if ( ! current_user_can( CAPABILITY ) ) {
-		return;
+	if ( current_user_can( CAPABILITY ) ) {
+		require __DIR__ . '/explorer/index.html';
 	}
-	$url = add_query_arg( 'ver', VERSION, plugins_url( 'explorer/index.html', __FILE__ ) );
-	?>
-	<h1 class="screen-reader-text"><?php esc_html_e( 'CSS API Debugger', 'css-api-debugger' ); ?></h1>
-	<iframe id="css-api-debugger" title="<?php esc_attr_e( 'CSS API Debugger', 'css-api-debugger' ); ?>" src="<?php echo esc_url( $url ); ?>"></iframe>
-	<?php
 }
 
 /** Register the read-only CSS inspector. */

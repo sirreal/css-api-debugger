@@ -6,7 +6,7 @@ const path = require('node:path');
 
 const code = ['vendor/syntax.js','inspect.js'].map(file =>
   fs.readFileSync(path.join(__dirname,'../css-api-debugger/explorer',file),'utf8')).join('\n');
-const {syntax, wordpressRows, firstDifference} = vm.runInNewContext(code + '\nInspector');
+const {syntax, wordpressRows, firstDifference} = vm.runInNewContext(code + '\nCssApiInspector');
 
 test('Escapes preserve raw spelling and expose their decoded value',() => {
   const css = String.raw`\63 olor: red;`;
@@ -62,4 +62,44 @@ test('First token difference compares type and spelling, including a missing tok
   assert.equal(firstDifference(a, syntax('width:2PX').rows), 2);
   b[0].type = 'delim';
   assert.equal(firstDifference(a, b), 0);
+});
+
+const {align} = vm.runInNewContext(code + '\n' + fs.readFileSync(path.join(__dirname, '../css-api-debugger/admin.js'),'utf8') + '\nCssTokenComparison');
+
+test('Boundary differences end at the next shared offset, even after an emoji', () => {
+  const css = '🎨 -§; -×;';
+  const ref = syntax(css).rows;
+  const wp = wordpressRows(css, [
+    {type:'ident-token',raw:'🎨',value:'🎨',start:0,length:4},
+    {type:'whitespace-token',raw:' ',start:4,length:1},
+    {type:'ident-token',raw:'-§',value:'-§',start:5,length:3},
+    {type:'semicolon-token',raw:';',start:8,length:1},
+    {type:'whitespace-token',raw:' ',start:9,length:1},
+    {type:'ident-token',raw:'-×',value:'-×',start:10,length:3},
+    {type:'semicolon-token',raw:';',start:13,length:1},
+  ]);
+  const groups = align(css,wp,ref);
+  assert.equal(groups.length,7);
+  assert.equal(groups[2].right.length,2);
+  assert.equal(groups[2].byteEnd,8);
+  assert.deepEqual(Array.from(groups.filter(g=>g.changes.length),g=>[g.byteStart,g.changes.join()]),[[5,'Boundary'],[10,'Boundary']]);
+  assert.equal(groups.at(-1).changes.length,0);
+  const missing = align(css, wp.slice(0,-1), ref).at(-1);
+  assert.equal(missing.changes.join(), 'Missing in WordPress');
+  assert.throws(() => align(css,wordpressRows(css,[{type:'delim-token',raw:'',start:1,length:1}]),ref),/Invalid token range/);
+});
+
+test('Compare decoded data and flags without treating numeric formatting as a mismatch', () => {
+  function check(css, wp) {
+    const row = {type:'ident-token',raw:css,start:0,length:Buffer.byteLength(css),...wp};
+    return align(css,wordpressRows(css,[row]),syntax(css).rows)[0].changes.join();
+  }
+  assert.equal(check('+1.0e-2px',{type:'dimension-token',value:'+1.0e-2',unit:'px',flag:'number'}),'');
+  assert.equal(check('1em',{type:'dimension-token',value:'2',unit:'px',flag:'number'}),'Value,Unit,Flag');
+  assert.equal(check('#123',{type:'hash-token',value:'123',flag:'id'}),'Flag');
+  assert.equal(check('\\63 olor',{value:'Color'}),'Value');
+  assert.equal(check('foo',{type:'delim-token'}),'Type');
+  assert.equal(check('/*x*/',{type:'comment-token',value:'x'}),'');
+  assert.equal(check('url(foo',{type:'url-token',value:'foo',complete:false}),'');
+  assert.equal(check('foo',{value:'foo',raw:'FOO'}),'Spelling');
 });

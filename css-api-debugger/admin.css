@@ -1,19 +1,97 @@
 #css-api-debugger {
-	display: block;
+	--accent: var(--wp-admin-theme-color, #2271b1);
+	--mono: Consolas, Monaco, monospace;
+}
+
+#css-api-debugger [hidden], #css-api-debugger .notice:empty { display: none; }
+#css-api-debugger .controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin: 12px 0;
+}
+#css-api-debugger .button-group { margin: 0; }
+#css-api-debugger .button[aria-pressed="true"] {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: #fff;
+}
+#css-api-debugger #position, #css-api-debugger #wp-source { margin-inline-start: auto; }
+#css-api-debugger #editor { position: relative; background: #fff; }
+#css-api-debugger :is(#paint, #source) {
+	box-sizing: border-box;
 	width: 100%;
-	height: calc(100vh - var(--wp-admin--admin-bar--height, 32px));
-	height: calc(100dvh - var(--wp-admin--admin-bar--height, 32px));
-	border: 0;
+	margin: 0;
+	font: 14px/22px var(--mono);
+	font-variant-ligatures: none;
+	tab-size: 2;
+	padding: 8px 10px;
+	white-space: pre;
 }
-
-.tools_page_css-api-debugger #wpcontent {
-	padding-inline-start: 0;
+#css-api-debugger #paint {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	border: 1px solid transparent;
+	pointer-events: none;
 }
-
-.tools_page_css-api-debugger #wpbody-content {
-	padding-bottom: 0;
+#css-api-debugger #source {
+	position: relative;
+	display: block;
+	background: transparent;
+	color: transparent;
+	caret-color: #1d2327;
+	resize: vertical;
+	min-height: 84px;
 }
-
-.tools_page_css-api-debugger #wpfooter {
-	display: none;
+#css-api-debugger #source::selection { background: #72aee666; color: transparent; }
+#css-api-debugger .ident { color: #135e96; }
+#css-api-debugger .value { color: #8224a1; }
+#css-api-debugger .num { color: #8a3f00; }
+#css-api-debugger .func { color: #006b50; }
+#css-api-debugger .warning, #css-api-debugger #errors { color: #b32d2e; }
+#css-api-debugger #paint .mismatch { background: #fce2e4; text-decoration: underline #d63638; }
+#css-api-debugger #paint .on, #css-api-debugger .linked:hover { background: #ffec99; }
+#css-api-debugger #info { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#css-api-debugger #info { min-height: 18px; margin-top: 4px; font: 12px/1.5 var(--mono); }
+#css-api-debugger .notice { margin: 0 0 12px; padding: 9px 12px; overflow-wrap: anywhere; }
+#css-api-debugger .scroll { overflow: auto; max-height: 54vh; position: relative; }
+#css-api-debugger table { table-layout: fixed; }
+#css-api-debugger th { position: sticky; top: 0; background: #fff; font-weight: 600; }
+#css-api-debugger td { font: 13px/1.6 var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; vertical-align: top; padding-block: 5px; }
+#css-api-debugger .tokens th:first-child { width: 9%; }
+#css-api-debugger .tokens th:nth-child(2) { width: 17%; }
+#css-api-debugger .tokens th:last-child { width: 13%; }
+#css-api-debugger .tokens td:last-child { font-family: inherit; }
+#css-api-debugger td .meta { font-size: 12px; color: #50575e; }
+#css-api-debugger tr.different td { background: #fcf0f1; }
+#css-api-debugger tr.different td:first-child { box-shadow: inset 3px 0 #d63638; }
+#css-api-debugger tr.different td:last-child { font-weight: 600; color: #b32d2e; }
+#css-api-debugger tr[tabindex] { cursor: pointer; }
+#css-api-debugger tr[tabindex]:is(:hover, .active, :focus) td { background: #e5f5fa; }
+#css-api-debugger tr:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+#css-api-debugger details { margin-top: 14px; }
+#css-api-debugger summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+#css-api-debugger .columns { display: grid; gap: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#css-api-debugger .columns pre {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	max-height: 15em;
+	overflow: auto;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	padding: 10px;
+}
+#css-api-debugger #preview { width: 100%; height: 120px; border: 0; background: #fff; }
+#css-api-debugger #syntax td:nth-child(2) { padding-inline-start: calc(10px + var(--depth, 0px)); }
+#css-api-debugger .swatch { display: inline-block; width: 1em; height: 1em; margin-right: .4em; }
+@media (max-width: 782px) {
+	#css-api-debugger .columns { grid-template-columns: minmax(0, 1fr); }
+	#css-api-debugger table { min-width: 660px; }
+	#css-api-debugger select { max-width: 100%; }
+}
+@media (forced-colors: active) {
+	#css-api-debugger #paint { display: none; }
+	#css-api-debugger #source, #css-api-debugger #source::selection { color: CanvasText; }
 }

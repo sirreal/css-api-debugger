@@ -1,13 +1,22 @@
 'use strict';
 
-const Inspector = (() => {
+const CssApiInspector = (() => {
   function syntax(css) {
     const errors = [];
     const options = { onParseError: e => errors.push({ start: e.sourceStart, message: e.message }) };
     const tokens = CSSTools.tokenize({ css }, options);
-    const values = CSSTools.parseListOfComponentValues(tokens, options);
     const rows = tokens.slice(0, -1).map(([type, raw, start, last, data]) =>
-      ({ type: type.replace(/-token$/, ''), raw, start, end: last + 1, data }));
+      ({ label:type, type:type.replace(/-token$/, ''), raw, start, end:last + 1, data }));
+    try {
+      const values = CSSTools.parseListOfComponentValues(tokens, options);
+      return {rows, errors, ...componentsOf(css, values)};
+    } catch (error) {
+      errors.push({start:0, message:'Component parsing failed. ' + error.message});
+      return {rows, errors, components:[], candidates:[]};
+    }
+  }
+
+  function componentsOf(css, values) {
     const components = [];
     function visit(nodes, depth) {
       for (const node of nodes) {
@@ -39,19 +48,26 @@ const Inspector = (() => {
       }
     });
     add(values.length);
-    return { rows, components, candidates, errors };
+    return { components, candidates };
   }
 
-  function wordpressRows(css, tokens) {
-    const offsets = new Map([[0, 0]]);
+  function offsetsFor(css) {
+    const indices = new Map([[0, 0]]);
+    const bytes = new Map([[0, 0]]);
     let byte = 0, index = 0;
     for (const char of css) {
       const cp = char.codePointAt(0);
       byte += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
       index += char.length;
-      offsets.set(byte, index);
+      indices.set(byte, index);
+      bytes.set(index, byte);
     }
+    return {indices, bytes};
+  }
+
+  function wordpressRows(css, tokens, offsets = offsetsFor(css).indices) {
     return tokens.map(token => ({
+      label: token.type,
       type: token.type.replace(/-token$/, ''),
       raw: token.raw,
       start: offsets.get(token.start),
@@ -139,5 +155,5 @@ const Inspector = (() => {
     });
   }
 
-  return { syntax, wordpressRows, firstDifference, inspect, probe, reset };
+  return { syntax, offsetsFor, wordpressRows, firstDifference, inspect, probe, reset };
 })();

@@ -1,9 +1,14 @@
+(() => {
 'use strict';
 
-const $ = id => document.getElementById(id);
+const Inspector = CssApiInspector;
+const root = document.getElementById('css-api-debugger');
+
+const $ = id => root.querySelector('#' + id);
 const source = $('source');
 const frame = $('preview');
 const examples = [
+  ['Identifier boundaries', 'attribute', '--mark: -§;\ncolor: #463aca;\nmargin: 12px 12px;'],
   ['Color & shorthand', 'attribute', String.raw`color: tomato;
 \63 olor: #463aca;
 margin: 12px 12px 12px 12px;
@@ -64,32 +69,32 @@ function decoded(row) {
   return [typeof value === 'string' ? JSON.stringify(value) : value, unit, type].filter(x => x != null).join(' ');
 }
 function synchronize() {
-  $('paint').scrollTop = $('numbers').scrollTop = source.scrollTop;
+  $('paint').scrollTop = source.scrollTop;
   $('paint').scrollLeft = source.scrollLeft;
 }
 function editorRows() {
   return wpRows.length && !wp.truncated && wpRows.at(-1).end === source.value.length ? wpRows : parsed.rows;
 }
 function paint() {
+  const mismatches = new Set(changed.flatMap(g => g.left));
   const parts = editorRows().map(row => {
     const span = node('span', row.raw, category(row.type));
     span.range = row;
+    if (mismatches.has(row)) span.classList.add('mismatch');
     return span;
   });
   $('paint').replaceChildren(...parts, '\n');
-  $('numbers').textContent = Array.from({length:source.value.split('\n').length}, (_,i)=>i+1).join('\n');
   synchronize();
 }
 function highlight(range) {
-
   const intersects = r => range && r && range.start < r.end && range.end > r.start;
   for (const span of $('paint').children) span.classList.toggle('on', Boolean(intersects(span.range)));
-  for (const tr of document.querySelectorAll('tbody tr')) tr.classList.toggle('active', Boolean(intersects(tr.range)));
+  for (const tr of root.querySelectorAll('tbody tr')) tr.classList.toggle('active', Boolean(intersects(tr.range)));
   const info = $('info');
   const detail = range ? [range.type,visible(range.raw || ''),decoded(range)].filter(Boolean).join('  ·  ') : '';
-  info.textContent = detail || 'Hover a row to inspect its source. Click to select.';
+  info.textContent = detail || 'Select a token to locate it in the source.';
   if (range?.raw) {
-    const chars = Array.from(range.raw.slice(0, 36));
+    const chars = Array.from(range.raw).slice(0, 36);
     const points = chars.map(c => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4,'0'));
     info.textContent += '  ·  ' + points.join(' ') + (range.raw.length > 36 ? ' …' : '');
   }
@@ -99,7 +104,7 @@ function caret() {
   if (!parsed) return;
   const pos = source.selectionStart;
   const lines = source.value.slice(0, pos).split('\n');
-  $('position').textContent = 'Ln ' + lines.length + '  Col ' + (lines.at(-1).length + 1);
+  $('position').textContent = 'Byte ' + new TextEncoder().encode(source.value.slice(0, pos)).length + ' · Line ' + lines.length + ' · Column ' + (lines.at(-1).length + 1);
   if (source !== document.activeElement) return highlight(null);
   const range = source.selectionEnd > pos ? {start:pos,end:source.selectionEnd,raw:source.value.slice(pos,source.selectionEnd)}
     : editorRows().find(r => r.start <= pos && r.end > pos);
@@ -119,7 +124,7 @@ function link(tr, range) {
     source.focus({preventScroll:true});
     source.setSelectionRange(range.start,range.end);
     const lines = source.value.slice(0,range.start).split('\n');
-    source.scrollTop = Math.max(0,(lines.length-4)*25);
+    source.scrollTop = Math.max(0, (lines.length-3)*22);
     source.scrollLeft = Math.max(0,(lines.at(-1).length-12) * parseFloat(getComputedStyle(source).fontSize)*.602);
     synchronize();
     highlight(range);
@@ -134,13 +139,15 @@ function table(id, labels, items, render) {
   }
   const table = node('table'), head = table.createTHead().insertRow(), body = table.createTBody();
   for (const label of labels) head.append(node('th',label));
+  table.className = 'widefat striped';
   const limit = 1500;
   for (const item of items.slice(0,limit)) render(body.insertRow(), item);
   panel.replaceChildren(table);
   if (items.length > limit) panel.append(node('p','Showing the first ' + limit + ' rows.'));
 }
 let wp = null, wpRows = [], wpTimer, wpGeneration = 0, wpPending = false;
-let declarations = false;
+let declarations = false, groups = [], issue = '', current = -1;
+let changed = [], offsets;
 
 function formatToken(token) {
   return token ? token.type + ' ' + JSON.stringify(token.raw) : '(end)';
@@ -155,36 +162,48 @@ function wpText() {
   return declarations && $('mode').value === 'attribute' ? declarationText(wp) : wp?.serialized;
 }
 
+function tokenCell(tokens, split) {
+  const cell = node('td');
+  if (!tokens.length) cell.textContent = '(missing)';
+  for (const token of tokens) {
+    const line = node('div');
+    const data = token.data || {};
+    line.append(node('span', token.label, category(token.type)));
+    if (split) line.append(' ' + JSON.stringify(token.raw));
+    if (data.value != null && !split) {
+      const numeric = ['number','dimension','percentage'].includes(token.type);
+      const value = typeof data.value === 'string' && !numeric ? JSON.stringify(data.value) : String(data.value);
+      line.append(' ' + value);
+    }
+    const flag = 'flag' in data ? data.flag : data.type;
+    const meta = [data.unit, flag, data.complete === false && 'incomplete'].filter(Boolean);
+    if (meta.length) line.append(node('span', ' · ' + meta.join(' · '), 'meta'));
+    cell.append(line);
+  }
+  return cell;
+}
+
 function wpView() {
   const attribute = $('mode').value === 'attribute';
   const showDeclarations = attribute && declarations;
   const text = wpText();
-  $('wp-kind').textContent = showDeclarations ? 'Declarations' : 'Token serialization';
+  $('wp-kind').textContent = showDeclarations ? 'declarations' : 'token serialization';
   $('wp-output').textContent = text === '' ? 'Empty serialization' : text ?? '';
-  $('wp-output').classList.toggle('empty', !text);
   $('wp-use').disabled = text == null || text === source.value;
   $('wp-copy').disabled = text == null;
   $('wp-declarations').hidden = !attribute;
   $('wp-declarations').setAttribute('aria-pressed', showDeclarations);
   $('wp-tokens').setAttribute('aria-pressed', !showDeclarations);
   $('wp-spaces').parentElement.hidden = showDeclarations;
+  $('differences').parentElement.hidden = showDeclarations;
+  $('navigate').hidden = showDeclarations || !changed.length;
   $('wp-results').classList.toggle('tokens', !showDeclarations);
-  $('wp-difference').hidden = showDeclarations;
-  $('wp-method').textContent = showDeclarations
-    ? 'WP_HTML_Style_Attribute_Processor'
-    : 'WP_CSS_Token_Processor · UTF-8 bytes';
-  if (!wp) {
-    $('wp-count').textContent = '';
+  if (!wp || !parsed || wp.truncated || parsed.rows.length > 1500) {
     $('wp-results').replaceChildren();
     return;
   }
   if (showDeclarations) {
-    $('wp-count').textContent = wp.declarations.length;
-    const boundaries = new Map();
-    for (const row of wpRows) {
-      boundaries.set(row.data.start, row.start);
-      boundaries.set(row.data.start + row.data.length, row.end);
-    }
+    const boundaries = offsets.indices;
     table('wp-results', ['Property', 'Value', 'Important', 'Serialized declaration'], wp.declarations, (tr, r) => {
       tr.append(node('td', r.name, 'ident'), node('td', r.value),
         node('td', r.important ? 'Yes' : 'No'), node('td', r.serialized));
@@ -195,31 +214,61 @@ function wpView() {
     });
     return;
   }
-  const tokens = wpRows.filter(r => $('wp-spaces').checked || r.type !== 'whitespace');
-  $('wp-count').textContent = tokens.length;
-  table('wp-results', ['Bytes', 'Type', 'Source', 'Decoded', 'Unit', 'Flag', 'Complete'], tokens, (tr, r) => {
-    const t = r.data;
-    const complete = t.complete == null ? '–' : t.complete ? 'Yes' : 'No';
-    tr.append(node('td', t.start + '–' + (t.start + t.length)),
-      node('td', t.type, category(r.type)), node('td', visible(t.raw)),
-      node('td', t.value == null ? '–' : JSON.stringify(t.value)),
-      node('td', t.unit ?? '–'), node('td', t.flag ?? '–'),
-      node('td', complete, t.complete === false ? 'warning' : ''));
-    if (r.start != null && r.end != null) link(tr, r);
+  const items = groups.filter(g => g.changes.length || (!$('differences').checked &&
+    ($('wp-spaces').checked || g.left[0]?.type !== 'whitespace')));
+  table('wp-results', ['Bytes', 'Source', 'WordPress', 'CSSTools 3.0.4', 'Difference'], items, (tr, g) => {
+    const split = g.changes.includes('Boundary');
+    tr.classList.toggle('different', g.changes.length > 0);
+    tr.append(node('td', g.byteStart + '–' + g.byteEnd), node('td',visible(g.raw)),
+      tokenCell(g.left, split), tokenCell(g.right, split), node('td', g.changes.join(', ')));
+    link(tr, g);
   });
 }
 
+function navigate(step) {
+  current = current < 0 && step < 0 ? changed.length - 1 : (current + step + changed.length) % changed.length;
+  const row = $('wp-results').querySelectorAll('tr.different')[current];
+  if (!row) return;
+  row.scrollIntoView({block:'center'});
+  row.click();
+}
+
 function wpRender(message = '') {
-  $('wp-status').textContent = wpPending ? 'Inspecting…' : '';
+  groups = [];
+  changed = [];
+  current = -1;
+  const status = $('wp-status');
+  const errors = [message, issue, wp?.error];
+  const reference = parsed?.rows;
+  const truncated = wp?.truncated || reference?.length > 1500;
+  if (truncated) errors.push('More than 1,500 tokens. Shorten the input to compare the full streams.');
+  const unavailable = truncated || !wp || !reference || issue;
+  status.className = 'notice inline notice-info';
+  status.textContent = wpPending ? 'Comparing tokens…' : 'Comparison unavailable.';
+  if (!unavailable) {
+    try {
+      groups = CssTokenComparison.align(source.value, wpRows, reference, offsets.bytes);
+      changed = groups.filter(g => g.changes.length);
+      if (wpRows.map(r => r.raw).join('') !== source.value || reference.map(r => r.raw).join('') !== source.value) {
+        errors.push('A tokenizer did not return the full input.');
+      } else {
+        const counts = 'WordPress ' + wpRows.length + ' · CSSTools ' + reference.length;
+        if (changed.length) {
+          const first = changed[0];
+          status.className = 'notice inline notice-warning';
+          status.textContent = changed.length + (changed.length === 1 ? ' difference' : ' differences') +
+            ' · First at byte ' + first.byteStart + ' (' + first.changes.join(', ').toLowerCase() + ') · ' + counts;
+        } else {
+          status.className = 'notice inline notice-success';
+          status.textContent = wpRows.length ? 'Tokens match · ' + counts : 'No tokens.';
+        }
+      }
+    } catch (error) {
+      errors.push(error.message);
+    }
+  }
   $('wp-source').textContent = wp?.source ?? '';
-  $('wp-errors').textContent = [message, wp?.error,
-    wp?.truncated && 'Showing the first 1,500 tokens. Shorten the input to inspect the complete stream.']
-    .filter(Boolean).join(' ');
-  const difference = parsed && wp && !wp.truncated && wp.serialized !== null
-    ? Inspector.firstDifference(wpRows, parsed.rows) : -1;
-  $('wp-difference').textContent = difference < 0 ? '' :
-    'First token difference at ' + (difference + 1) + ' · WordPress ' +
-    formatToken(wpRows[difference]) + ' · CSSTools ' + formatToken(parsed.rows[difference]);
+  $('wp-errors').textContent = errors.filter(Boolean).join(' ');
   wpView();
 }
 
@@ -235,10 +284,12 @@ function wpInspect(tooLong) {
   const property = mode === 'value' ? $('property').value.trim() : '';
   wpTimer = setTimeout(async () => {
     try {
-      if (!window.parent.cssApiDebugger) throw new Error('Open the debugger from Tools in WordPress.');
-      const data = await window.parent.cssApiDebugger.inspect(css, mode, property);
+      const data = await window.wp.apiFetch({
+        path:'/css-api-debugger/v1/inspect', method:'POST', data:{css, mode, property},
+      });
       if (generation !== wpGeneration) return;
-      wpRows = Inspector.wordpressRows(css, data.tokens);
+      offsets = Inspector.offsetsFor(css);
+      wpRows = Inspector.wordpressRows(css, data.tokens, offsets.indices);
       wp = data;
       wpPending = false;
       wpRender();
@@ -260,7 +311,6 @@ function wpInspect(tooLong) {
 function syntaxView() {
   if (!parsed) return;
   const items = (componentView ? parsed.components : parsed.rows).filter(r => $('spaces').checked || r.type !== 'whitespace');
-  $('count').textContent = items.length;
   $('tokens').setAttribute('aria-pressed',!componentView);
   $('components').setAttribute('aria-pressed',componentView);
   table('syntax',['Span','Type','Source','Decoded'],items,(tr, r) => {
@@ -351,11 +401,11 @@ function snapshot() {
 }
 
 function compare() {
-  $('pin').disabled = !pinned && (!parsed || wpPending);
+  $('pin').disabled = !pinned && (!parsed || wpPending || !ready);
   $('pin').textContent = pinned ? 'Unpin' : 'Pin results';
   $('comparison').hidden = !pinned;
   if (!pinned) return;
-  if (!parsed || wpPending) {
+  if (!parsed || wpPending || !ready) {
     $('summary').textContent = wpPending ? 'Comparing…' : 'Current results unavailable';
     $('changes').replaceChildren();
     return;
@@ -409,6 +459,17 @@ $('pin').onclick = () => {
 };
 
 function inspect() {
+  try {
+    inspectBrowser();
+  } catch (error) {
+    native = {output:'', error:error.message};
+    $('output').textContent = '';
+    $('results').replaceChildren();
+    $('status').textContent = 'Browser inspection failed. ' + error.message;
+    $('use').disabled = $('copy').disabled = true;
+  }
+}
+function inspectBrowser() {
   const mode = $('mode').value;
   const doc = frame.contentDocument;
   native = Inspector.inspect(doc,mode,source.value,$('property').value.trim());
@@ -422,8 +483,8 @@ function inspect() {
   compare();
 }
 function update() {
-  if (!ready) return;
   parsed = null;
+  issue = '';
   $('field').hidden = $('mode').value !== 'value';
   const tooLong = new TextEncoder().encode(source.value).length > 32768 ||
     ($('mode').value === 'value' && new TextEncoder().encode($('property').value).length > 32768);
@@ -433,16 +494,18 @@ function update() {
     parsed = Inspector.syntax(source.value);
     paint();
     syntaxView();
-    inspect();
     caret();
   } catch (e) {
     parsed = null;
+    if (!tooLong) {
+      issue = 'Cannot inspect this input. ' + e.message;
+      wpRender();
+    }
     $('errors').textContent = '';
-    $('count').textContent = '';
     $('paint').textContent = source.value;
-    $('numbers').textContent = $('info').textContent = $('position').textContent = '';
+    $('info').textContent = $('position').textContent = '';
     synchronize();
-    Inspector.reset(frame.contentDocument);
+    if (ready) Inspector.reset(frame.contentDocument);
     compare();
     $('output').textContent = '';
     $('results').replaceChildren();
@@ -450,6 +513,7 @@ function update() {
     $('status').textContent = 'Cannot inspect this input. ' + e.message;
     $('use').disabled = $('copy').disabled = true;
   }
+  if (parsed && ready) inspect();
 }
 function loadExample(i) {
   const [,mode,css,property] = examples[i];
@@ -461,7 +525,7 @@ function loadExample(i) {
   update();
 }
 function restore() {
-  const p = new URLSearchParams(window.parent.location.hash.slice(1));
+  const p = new URLSearchParams(window.location.hash.slice(1));
   if (!p.has('css')) return loadExample(0);
   $('mode').value = p.get('mode');
   if (!$('mode').value) $('mode').value = 'attribute';
@@ -482,10 +546,10 @@ async function copy(text, message) {
 $('share').onclick = () => {
   const p = new URLSearchParams({mode:$('mode').value,css:source.value});
   if ($('mode').value === 'value') p.set('property',$('property').value);
-  const url = new URL(window.parent.location.href);
+  const url = new URL(window.location.href);
   url.hash = p.toString();
-  try { window.parent.history.replaceState(window.parent.history.state,'',url.href); }
-  catch { window.parent.location.hash = url.hash; }
+  try { window.history.replaceState(window.history.state,'',url.href); }
+  catch { window.location.hash = url.hash; }
   copy(url.href,'Link copied');
 };
 $('copy').onclick = () => copy(native.output,'Serialization copied');
@@ -500,7 +564,9 @@ $('wp-use').onclick = () => use(wpText());
 $('wp-copy').onclick = () => copy(wpText(), 'WordPress serialization copied');
 $('wp-tokens').onclick = () => {declarations = false; wpView();};
 $('wp-declarations').onclick = () => {declarations = true; wpView();};
-$('wp-spaces').onchange = wpView;
+$('wp-spaces').onchange = $('differences').onchange = wpView;
+$('next').onclick = () => navigate(1);
+$('previous').onclick = () => navigate(-1);
 function edit() { $('example').value = ''; update(); }
 source.oninput = $('property').oninput = $('mode').onchange = edit;
 source.onscroll = synchronize;
@@ -510,19 +576,15 @@ $('components').onclick = () => {componentView = true; syntaxView();};
 $('spaces').onchange = syntaxView;
 $('first').onclick = () => {resolvedView = false; browserView();};
 $('second').onclick = () => {resolvedView = true; browserView();};
-$('guide').onclick = () => $('help').showModal();
-$('close').onclick = () => $('help').close();
-$('pause').onclick = () => {
-  frame.style.visibility = frame.style.visibility === 'hidden' ? '' : 'hidden';
-  $('pause').textContent = frame.style.visibility ? 'Show' : 'Hide';
-};
 examples.forEach(([name],i) => $('example').add(new Option(name,i)));
 $('example').onchange = () => loadExample($('example').value);
-window.parent.addEventListener('hashchange', restore);
+window.addEventListener('hashchange', restore);
 frame.onload = () => {
   if (!frame.contentDocument?.querySelector('#sample')) return;
   ready = true;
-  restore();
+  if (parsed) inspect();
 };
+restore();
 frame.srcdoc = sampleDocument;
 new ResizeObserver(() => { if (ready && parsed) inspect(); }).observe(frame);
+})();
