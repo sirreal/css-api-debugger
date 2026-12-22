@@ -1,0 +1,9 @@
+{
+	"$schema": "https://json.schemastore.org/package.json",
+	"name": "css-api-debugger",
+	"private": true,
+	"license": "GPL-2.0-or-later",
+	"devDependencies": {
+		"@biomejs/biome": "^2.5.15"
+	}
+}
