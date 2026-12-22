@@ -37,7 +37,9 @@ The label above the WordPress table identifies the source. The debugger uses the
 
 The plugin needs no build step. The debugger adapts https://github.com/sirreal/css-explorer at `71a1fb8`. The bundled CSSTools tokenizer and parser algorithms include their [MIT license](css-api-debugger/explorer/vendor/LICENSE.md). The plugin and bundled WordPress code use [GPL-2.0-or-later](css-api-debugger/LICENSE).
 
-Run from the repository root with a WordPress development checkout containing the full CSS API and a configured WordPress test database. The browser tests need Node.js 22 or later, Playwright, its three browsers and built WordPress scripts. They intercept requests locally, load WordPress's API client and run the PHP inspector. PHPUnit tests the REST route and admin registration separately.
+CI checks types, lint and formatting. Run `npm ci` and `composer install`, then `npx tsc`, `npx biome ci` and `vendor/bin/phpcs`. `npx biome check --write` applies formatting.
+
+The tests are not in CI. Run from the repository root with a WordPress development checkout containing the full CSS API and a configured WordPress test database. The browser tests need Node.js 22 or later, Playwright, its three browsers and built WordPress scripts. They intercept requests locally, load WordPress's API client and run the PHP inspector. PHPUnit tests the REST route and admin registration separately.
 
 ```sh
 checkout=/path/to/wordpress-develop

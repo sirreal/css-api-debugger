@@ -1,0 +1,15 @@
+{
+	"$schema": "https://json.schemastore.org/tsconfig.json",
+	"compilerOptions": {
+		"allowJs": true,
+		"checkJs": true,
+		"lib": ["DOM", "DOM.Iterable", "ESNext"],
+		"module": "preserve",
+		"moduleDetection": "legacy",
+		"noEmit": true,
+		"strict": false,
+		"types": []
+	},
+	"include": ["globals.d.ts", "css-api-debugger"],
+	"exclude": ["css-api-debugger/explorer/vendor"]
+}

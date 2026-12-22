@@ -1,5 +1,6 @@
 'use strict';
 
+// biome-ignore lint/correctness/noUnusedVariables: Global read by admin.js and app.js.
 const CssApiInspector = ( () => {
 	function syntax( css ) {
 		const errors = [];

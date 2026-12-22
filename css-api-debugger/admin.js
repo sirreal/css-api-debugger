@@ -1,5 +1,6 @@
 'use strict';
 
+// biome-ignore lint/correctness/noUnusedVariables: Global read by app.js.
 const CssTokenComparison = ( () => {
 	const numeric = new Set( [ 'number', 'percentage', 'dimension' ] );
 
