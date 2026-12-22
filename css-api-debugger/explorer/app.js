@@ -4,6 +4,7 @@
 	const Inspector = CssApiInspector;
 	const root = document.getElementById( 'css-api-debugger' );
 
+	/** @type {( id: string ) => any} */
 	const $ = ( id ) => root.querySelector( '#' + id );
 	const source = $( 'source' );
 	const frame = $( 'preview' );
@@ -164,7 +165,9 @@ font-family: "Open  Sans", sans-serif;
 			range && r && range.start < r.end && range.end > r.start;
 		for ( const span of $( 'paint' ).children )
 			span.classList.toggle( 'on', Boolean( intersects( span.range ) ) );
-		for ( const tr of root.querySelectorAll( 'tbody tr' ) )
+		for ( const tr of /** @type {NodeListOf<any>} */ (
+			root.querySelectorAll( 'tbody tr' )
+		) )
 			tr.classList.toggle( 'active', Boolean( intersects( tr.range ) ) );
 		const info = $( 'info' );
 		const detail = range
@@ -331,8 +334,14 @@ font-family: "Open  Sans", sans-serif;
 		$( 'wp-use' ).disabled = text == null || text === source.value;
 		$( 'wp-copy' ).disabled = text == null;
 		$( 'wp-declarations' ).hidden = ! attribute;
-		$( 'wp-declarations' ).setAttribute( 'aria-pressed', showDeclarations );
-		$( 'wp-tokens' ).setAttribute( 'aria-pressed', ! showDeclarations );
+		$( 'wp-declarations' ).setAttribute(
+			'aria-pressed',
+			String( showDeclarations ),
+		);
+		$( 'wp-tokens' ).setAttribute(
+			'aria-pressed',
+			String( ! showDeclarations ),
+		);
 		$( 'wp-spaces' ).parentElement.hidden = showDeclarations;
 		$( 'differences' ).parentElement.hidden = showDeclarations;
 		$( 'navigate' ).hidden = showDeclarations || ! changed.length;
@@ -512,8 +521,8 @@ font-family: "Open  Sans", sans-serif;
 		const items = ( componentView ? parsed.components : parsed.rows ).filter(
 			( r ) => $( 'spaces' ).checked || r.type !== 'whitespace',
 		);
-		$( 'tokens' ).setAttribute( 'aria-pressed', ! componentView );
-		$( 'components' ).setAttribute( 'aria-pressed', componentView );
+		$( 'tokens' ).setAttribute( 'aria-pressed', String( ! componentView ) );
+		$( 'components' ).setAttribute( 'aria-pressed', String( componentView ) );
 		table(
 			'syntax',
 			[ 'Span', 'Type', 'Source', 'Decoded' ],
@@ -549,8 +558,8 @@ font-family: "Open  Sans", sans-serif;
 		$( 'first' ).hidden = onlyResolved;
 		$( 'second' ).hidden = mode === 'selector';
 		$( 'first' ).textContent = attribute ? 'Declarations' : 'Rules';
-		$( 'first' ).setAttribute( 'aria-pressed', ! resolved );
-		$( 'second' ).setAttribute( 'aria-pressed', resolved );
+		$( 'first' ).setAttribute( 'aria-pressed', String( ! resolved ) );
+		$( 'second' ).setAttribute( 'aria-pressed', String( resolved ) );
 		if ( resolved ) {
 			$( 'explain' ).textContent =
 				attribute || onlyResolved
@@ -942,9 +951,9 @@ font-family: "Open  Sans", sans-serif;
 		resolvedView = true;
 		browserView();
 	};
-	examples.forEach( ( [ name ], i ) =>
-		$( 'example' ).add( new Option( name, i ) ),
-	);
+	examples.forEach( ( [ name ], i ) => {
+		$( 'example' ).add( new Option( name, String( i ) ) );
+	} );
 	$( 'example' ).onchange = () => loadExample( $( 'example' ).value );
 	window.addEventListener( 'hashchange', restore );
 	frame.onload = () => {

@@ -4,8 +4,8 @@
   <div class="controls">
     <label for="source"><strong>CSS</strong></label>
     <select id="example" aria-label="Example"><option value="" disabled selected>Choose an example</option></select>
-    <button class="button" id="clear">Clear</button>
-    <button class="button" id="share">Copy link</button>
+    <button type="button" class="button" id="clear">Clear</button>
+    <button type="button" class="button" id="share">Copy link</button>
     <span id="notice" role="status"></span>
     <span id="position" class="description"></span>
   </div>
@@ -18,14 +18,14 @@
   <div id="wp-errors" class="notice notice-error inline" role="alert"></div>
   <div class="controls">
     <div class="button-group" role="group" aria-label="WordPress view">
-      <button class="button" id="wp-tokens" aria-pressed="true">Tokens</button>
-      <button class="button" id="wp-declarations" aria-pressed="false">Declarations</button>
+      <button type="button" class="button" id="wp-tokens" aria-pressed="true">Tokens</button>
+      <button type="button" class="button" id="wp-declarations" aria-pressed="false">Declarations</button>
     </div>
     <label><input id="wp-spaces" type="checkbox" checked> Whitespace</label>
     <label><input id="differences" type="checkbox"> Differences only</label>
     <div class="button-group" id="navigate" hidden>
-      <button class="button" id="previous" aria-label="Previous difference">Previous</button>
-      <button class="button" id="next" aria-label="Next difference">Next</button>
+      <button type="button" class="button" id="previous" aria-label="Previous difference">Previous</button>
+      <button type="button" class="button" id="next" aria-label="Next difference">Next</button>
     </div>
     <span id="wp-source" class="description"></span>
   </div>
@@ -41,7 +41,7 @@
         <option value="selector">Selector</option>
       </select></label>
       <label id="field" hidden>Property <input id="property" value="color" spellcheck="false"></label>
-      <button class="button" id="pin" disabled>Pin results</button>
+      <button type="button" class="button" id="pin" disabled>Pin results</button>
     </div>
     <details id="comparison" hidden>
       <summary id="summary"></summary>
@@ -49,18 +49,18 @@
     </details>
     <div class="columns">
       <section>
-        <div class="controls"><strong>WordPress <span id="wp-kind"></span></strong><button class="button" id="wp-use" disabled>Use as input</button><button class="button" id="wp-copy" disabled>Copy</button></div>
+        <div class="controls"><strong>WordPress <span id="wp-kind"></span></strong><button type="button" class="button" id="wp-use" disabled>Use as input</button><button type="button" class="button" id="wp-copy" disabled>Copy</button></div>
         <pre id="wp-output"></pre>
       </section>
       <section>
-        <div class="controls"><strong>Browser CSSOM</strong><button class="button" id="use">Use as input</button><button class="button" id="copy">Copy</button></div>
+        <div class="controls"><strong>Browser CSSOM</strong><button type="button" class="button" id="use">Use as input</button><button type="button" class="button" id="copy">Copy</button></div>
         <pre id="output"></pre><div id="status"></div>
       </section>
     </div>
     <iframe id="preview" sandbox="allow-same-origin" title="Rendered sample"></iframe>
     <div class="controls">
-      <button class="button" id="first" aria-pressed="true">Declarations</button>
-      <button class="button" id="second" aria-pressed="false">Resolved</button>
+      <button type="button" class="button" id="first" aria-pressed="true">Declarations</button>
+      <button type="button" class="button" id="second" aria-pressed="false">Resolved</button>
       <span id="explain" class="description"></span>
     </div>
     <div id="results" class="scroll"></div>
@@ -68,8 +68,8 @@
   <details>
     <summary>CSSTools syntax and parse errors</summary>
     <div class="controls">
-      <button class="button" id="tokens" aria-pressed="true">Tokens</button>
-      <button class="button" id="components" aria-pressed="false">Components</button>
+      <button type="button" class="button" id="tokens" aria-pressed="true">Tokens</button>
+      <button type="button" class="button" id="components" aria-pressed="false">Components</button>
       <label><input id="spaces" type="checkbox"> Whitespace</label>
       <span class="description">UTF-16 offsets</span>
     </div>
